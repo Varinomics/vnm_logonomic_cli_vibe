@@ -3,6 +3,7 @@
 
 #include <logonomic_cli_addon/launch_preparation.h>
 #include <logonomic_cli_addon/launcher_discovery.h>
+#include <logonomic_cli_addon/launcher_utilities.h>
 #include <logonomic_cli_addon/package_source.h>
 #include <logonomic_cli_addon/host_simulator.h>
 
@@ -90,18 +91,7 @@ std::optional<Interactive_invocation> interactive_invocation(const std::vector<s
 
 bool supported_version(std::string_view version)
 {
-    if (!addon::is_semantic_version(version)) return false;
-    const auto suffix = version.find_first_of("-+");
-    auto components = version.substr(0, suffix);
-    for (const std::string_view minimum : {"3", "1", "1"}) {
-        const auto dot = components.find('.');
-        const auto component = components.substr(0, dot);
-        if (component.size() != minimum.size()) return component.size() > minimum.size();
-        if (component != minimum) return component > minimum;
-        components = dot == std::string_view::npos ? std::string_view{} : components.substr(dot + 1);
-    }
-    // A prerelease of 3.1.1 precedes the release which introduced the hooks.
-    return suffix == std::string_view::npos || version[suffix] == '+';
+    return addon::version_is_at_least(version, 3, 1, 1);
 }
 
 std::optional<fs::path> resolve_home(const addon::Environment& environment, std::string_view working_directory)
