@@ -98,6 +98,11 @@ if(LOGONOMIC_CLI_ADDON_EMBEDDED)
     return()
 endif()
 enable_testing()
+add_executable(vibe_chat_declaration_tests tests/chat_declaration_tests.cpp)
+vibe_target(vibe_chat_declaration_tests)
+add_dependencies(vibe_chat_declaration_tests vibe_package)
+add_test(NAME vibe_chat_declaration COMMAND vibe_chat_declaration_tests
+    "${VIBE_PACKAGE_DIRECTORY}/capabilities/session-chat@2.json")
 add_executable(vibe_launcher_tests tests/vibe_launcher_tests.cpp)
 target_link_libraries(vibe_launcher_tests PRIVATE vibe_provider)
 vibe_target(vibe_launcher_tests)
@@ -156,5 +161,5 @@ add_test(NAME vibe_package_validation COMMAND logonomic_cli_addon_validate
 add_test(NAME vibe_package_conformance COMMAND logonomic_cli_addon_conformance
     "${VIBE_PACKAGE_DIRECTORY}")
 set_tests_properties(vibe_launcher_tests vibe_config_tests vibe_events_tests vibe_store_tests vibe_projection_tests vibe_context_tests vibe_usage_tests vibe_export_tests vibe_task_tests vibe_observer_tests vibe_hook_tests
-    vibe_protocol_tests vibe_package_validation vibe_package_conformance vibe_chat_native
+    vibe_protocol_tests vibe_package_validation vibe_package_conformance vibe_chat_native vibe_chat_declaration
     PROPERTIES TIMEOUT 60 LABELS "cli-addon;provider-contract")

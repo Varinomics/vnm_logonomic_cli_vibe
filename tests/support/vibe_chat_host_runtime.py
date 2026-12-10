@@ -79,12 +79,17 @@ def write(stream, frame):
 def tui(configuration, evidence):
     expected = configuration["expected"]
     command = shlex.split(os.environ["VIBE_APP_SERVER_CMD"])
-    if (len(command) != 2 or Path(command[0]).resolve() != Path(configuration["node"]) or
-            Path(command[1]).resolve() != Path(configuration["asset"])):
+    if len(command) != 2 or Path(command[0]).resolve() != Path(configuration["node"]):
         raise ValueError("Original TUI did not receive the actual package-prepared proxy")
+    asset = Path(command[1]).resolve(strict=True)
+    if asset.name != "vibe-chat.mjs":
+        raise ValueError("Original TUI did not receive the managed proxy entry")
+    for name, expected_digest in configuration["asset_files"].items():
+        if hashlib.sha256((asset.parent / name).read_bytes()).hexdigest() != expected_digest:
+            raise ValueError("Prepared managed proxy bytes differ from installed package")
     registration = Path(os.environ["VNM_VIBE_CHAT_DIRECTORY"]) / "native-chat.json"
     evidence.record("tui_start", **identity(os.getpid()), registration_file=str(registration),
-        command=command, asset_sha256=hashlib.sha256(Path(command[1]).read_bytes()).hexdigest())
+        command=command, asset=str(asset), asset_sha256=hashlib.sha256(asset.read_bytes()).hexdigest())
     child = subprocess.Popen(command, stdin=subprocess.PIPE, stdout=subprocess.PIPE, bufsize=0)
     evidence.record("proxy_start", **identity(child.pid))
     lines = Lines(child.stdout)

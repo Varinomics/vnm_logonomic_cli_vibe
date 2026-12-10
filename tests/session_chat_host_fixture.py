@@ -56,9 +56,11 @@ def main():
         "terminal_input": f"LOGONOMIC_PROVIDER_CHAT_TERMINAL_{options.fixture_id}",
         "switch_input": "/clear", "selection_after_switch": "retire", "discovery_after_switch": "replacement"}
     asset = (options.package_directory / "assets/vibe-chat.mjs").resolve(strict=True)
+    asset_files = {name: hashlib.sha256((asset.parent / name).read_bytes()).hexdigest()
+        for name in ("vibe-chat.mjs", "session_chat_native_endpoint.mjs")}
     native_command = shlex.join([str(root / "bin/vibe-app-server"), "--cli-plugins"])
     configuration = {"fixture_id": options.fixture_id, "root": str(root),
-        "asset": str(asset), "node": str(Path(node).resolve()),
+        "asset": str(asset), "asset_files": asset_files, "node": str(Path(node).resolve()),
         "native_command": native_command, "expected": expected}
     (root / "configuration.json").write_text(json.dumps(configuration, ensure_ascii=False) + "\n")
     first_id = f"vibe-native-fixture-{options.fixture_id}-1"
@@ -85,6 +87,8 @@ def main():
         completed = [item for item in values if item["event"] == "assistant_completed"]
         activations = [item for item in values if item["event"] == "activation"]
         starts = processes(values)
+        original = next(item for item in starts if item["event"] == "tui_start")
+        assert original["asset_sha256"] == asset_files["vibe-chat.mjs"], original
         assert len(rich) == 1 and rich[0]["session_id"] == first_id and rich[0]["text"] == expected["prompt"], rich
         assert len(terminal) == 1 and terminal[0]["session_id"] == first_id and terminal[0]["text"] == expected["terminal_input"], terminal
         assert [item["text"] for item in typed] == [expected["terminal_input"], expected["switch_input"]], typed
@@ -100,7 +104,7 @@ def main():
             "terminal_input_count": len(terminal), "navigation_count": len(navigation),
             "original_conversation": first_id, "destination_conversation": second_id,
             "destination_rich_inputs": 0, "event_count": len(values),
-            "loaded_asset": str(asset), "asset_sha256": hashlib.sha256(asset.read_bytes()).hexdigest(),
+            "loaded_asset": original["asset"], "installed_asset": str(asset), "asset_sha256": original["asset_sha256"],
             "native_processes": [{key: item[key] for key in ("event", "pid", "start_ticks")} for item in starts]}
 
     def finish(request):
