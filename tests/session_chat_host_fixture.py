@@ -23,6 +23,22 @@ sys.path.insert(0, str(support))
 from provider_chat_peer import assistant_text, parse_arguments, read_records, run_peer
 
 
+def selected_node():
+    executable = os.environ.get("LOGONOMIC_PROVIDER_CHAT_NODE_EXECUTABLE")
+    if executable is not None and not Path(executable).is_absolute():
+        raise ValueError("Explicit provider fixture Node executable must be an absolute path")
+    if executable is None:
+        executable = shutil.which("node")
+    if executable is None:
+        raise RuntimeError("Vibe native API fixture requires existing Node")
+    node = Path(executable).resolve(strict=True)
+    with node.open("rb") as stream:
+        header = stream.read(4)
+    if node.name != "node" or not os.access(node, os.X_OK) or header != b"\x7fELF":
+        raise ValueError("Vibe Linux host fixture requires an existing native Node executable")
+    return node
+
+
 def process_alive(record):
     """Match the owned process's Linux start time as well as its PID."""
     try:
@@ -40,9 +56,7 @@ def main():
         raise ValueError("Vibe peer requires the real Vibe provider package")
     for name in ("bin", "profile", "workspace"):
         (root / name).mkdir(mode=0o700)
-    node = shutil.which("node")
-    if not node:
-        raise RuntimeError("Vibe native API fixture requires existing Node")
+    node = selected_node()
     runtime = root / "vibe_chat_host_runtime.py"
     shutil.copy2(Path(__file__).resolve().parent / "support" / runtime.name, runtime)
     for name, mode in (("vibe-rs", "tui"), ("vibe-app-server", "server")):
@@ -60,7 +74,7 @@ def main():
         for name in ("vibe-chat.mjs", "session_chat_native_endpoint.mjs")}
     native_command = shlex.join([str(root / "bin/vibe-app-server"), "--cli-plugins"])
     configuration = {"fixture_id": options.fixture_id, "root": str(root),
-        "asset": str(asset), "asset_files": asset_files, "node": str(Path(node).resolve()),
+        "asset": str(asset), "asset_files": asset_files, "node": str(node),
         "native_command": native_command, "expected": expected}
     (root / "configuration.json").write_text(json.dumps(configuration, ensure_ascii=False) + "\n")
     first_id = f"vibe-native-fixture-{options.fixture_id}-1"
@@ -145,7 +159,7 @@ def main():
 
     ready = {"launcher": {"script_body": shlex.quote(str(root / "bin/vibe-rs")) + " --trust",
         "runner_key": "direct", "environment": {
-            "PATH": os.pathsep.join([str(root / "bin"), str(Path(node).parent), "/usr/bin", "/bin"]),
+            "PATH": os.pathsep.join([str(root / "bin"), str(node.parent), "/usr/bin", "/bin"]),
             "VIBE_HOME": str(root / "profile"), "VIBE_APP_SERVER_CMD": native_command}},
         "working_directory": str(root / "workspace"), "expected": expected}
     return run_peer("vibe", options, ready, assert_scenario, finish, cleanup)
