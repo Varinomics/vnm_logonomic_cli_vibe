@@ -15,6 +15,7 @@ import os
 from pathlib import Path
 import queue
 import shutil
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -654,6 +655,39 @@ class ProtocolTests(unittest.TestCase):
         self.assertFalse(patch["disposition"]["lifecycle_events"], patch)
         self.assertFalse(patch.get("apply_managed_configuration", False), patch)
         self.assertFalse((executable.parent / "unexpected-launch.txt").exists())
+
+    def test_chat_wraps_only_the_existing_native_private_transport(self):
+        executable, environment = self.installed_cli("3.2.2")
+        node = shutil.which("node")
+        self.assertIsNotNone(node, "chat fixture requires the declared Node dependency")
+        environment["PATH"] += os.pathsep + str(Path(node).parent)
+        request = self.preparation_request(executable, environment)
+        request["declared_assets"] = json.loads((PACKAGE / "capabilities/managed-assets@1.json").read_text())["payload"]["assets"]
+        request["session_chat"] = {"version": 2}
+        ordinary = self.success("launch-preparation", 3, "prepare", request)
+        self.assertFalse(ordinary["session_chat"]["available"], "wheel wrapper cannot be silently replaced")
+        native = executable.with_name("vibe-rs.exe" if os.name == "nt" else "vibe-rs")
+        server = executable.with_name("vibe-app-server.exe" if os.name == "nt" else "vibe-app-server")
+        shutil.copy2(FAKE_CLI, native)
+        shutil.copy2(FAKE_CLI, server)
+        request = self.preparation_request(native, environment)
+        request["declared_assets"] = json.loads((PACKAGE / "capabilities/managed-assets@1.json").read_text())["payload"]["assets"]
+        request["session_chat"] = {"version": 2}
+        original_command = shlex.join([str(server), "--cli-plugins"])
+        environment["VIBE_APP_SERVER_CMD"] = original_command
+        request["launch_environment"]["effective_environment"] = environment
+        prepared = self.success("launch-preparation", 3, "prepare", request)
+        self.assertTrue(prepared["session_chat"]["available"], prepared)
+        self.assertNotIn("argv", prepared, "original Rust TUI invocation remains selected")
+        patch = prepared["environment"]["set"]
+        self.assertEqual(patch["VNM_VIBE_CHAT_ORIGINAL_COMMAND"], original_command)
+        self.assertEqual(json.loads(patch["VNM_VIBE_CHAT_NATIVE_ARGV"]), [str(server), "--cli-plugins"])
+        self.assertEqual(Path(shlex.split(patch["VIBE_APP_SERVER_CMD"])[1]), PACKAGE / "assets/vibe-chat.mjs")
+        self.assertEqual(patch["VNM_VIBE_CHAT_DIRECTORY"], prepared["session_chat"]["binding"]["directory"])
+        self.assertFalse(any("EXPERIMENTAL" in key for key in patch), "experimental settings retain native authority")
+        environment["VIBE_APP_SERVER_CMD"] = original_command + " --shared"
+        refused = self.success("launch-preparation", 3, "prepare", request)
+        self.assertFalse(refused["session_chat"]["available"], "shared holder transport is not wrapped")
 
     def test_initial_native_resume_selectors_remain_unmanaged(self):
         executable, environment = self.installed_cli()

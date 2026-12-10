@@ -66,7 +66,7 @@ function(vibe_target target)
     logonomic_cli_addon_sdk_configure_target(${target})
 endfunction()
 
-add_library(vibe_provider STATIC src/vibe_launcher.cpp src/vibe_config.cpp src/vibe_events.cpp src/vibe_resume.cpp
+add_library(vibe_provider STATIC src/vibe_launcher.cpp src/vibe_chat.cpp src/vibe_config.cpp src/vibe_events.cpp src/vibe_resume.cpp
     src/vibe_store.cpp src/vibe_observer.cpp src/vibe_context.cpp src/vibe_usage.cpp src/vibe_export.cpp
     src/vibe_tasks.cpp src/vibe_accounts.cpp)
 target_include_directories(vibe_provider PUBLIC src)
@@ -89,6 +89,7 @@ configure_file(package/logonomic-cli-addon.json.in generated/logonomic-cli-addon
 logonomic_cli_addon_add_package(vibe_package logonomic.cli.vibe VIBE_PACKAGE_DIRECTORY
     PROJECT_LICENSE LICENSE
     ADAPTER vibe_adapter HELPERS logonomic_vibe_hook vibe_launch_bridge
+    SESSION_CHAT_ASSET assets/session_chat_native_endpoint.mjs
     INDEX_ARGUMENTS --third-party "adapter/vibe_adapter${CMAKE_EXECUTABLE_SUFFIX}"
         "notices/tomlplusplus-LICENSE.txt" "provenance/tomlplusplus.json"
         --third-party assets/vibe.svg notices/lobe_icons_mit.txt provenance/lobe_icons.json)
@@ -141,6 +142,9 @@ target_link_libraries(vibe_observer_tests PRIVATE vibe_provider)
 vibe_target(vibe_observer_tests)
 add_test(NAME vibe_observer_tests COMMAND vibe_observer_tests)
 find_package(Python3 3.11 REQUIRED COMPONENTS Interpreter)
+find_program(VIBE_NODE_EXECUTABLE NAMES node REQUIRED)
+add_test(NAME vibe_chat_native COMMAND "${VIBE_NODE_EXECUTABLE}"
+    "${CMAKE_CURRENT_SOURCE_DIR}/tests/chat_native_tests.mjs" "${VIBE_PACKAGE_DIRECTORY}")
 add_test(NAME vibe_hook_tests COMMAND "${Python3_EXECUTABLE}"
     "${CMAKE_CURRENT_SOURCE_DIR}/tests/vibe_hook_tests.py"
     "$<TARGET_FILE:logonomic_vibe_hook>" "$<TARGET_FILE:vibe_fake_cli>")
@@ -152,5 +156,5 @@ add_test(NAME vibe_package_validation COMMAND logonomic_cli_addon_validate
 add_test(NAME vibe_package_conformance COMMAND logonomic_cli_addon_conformance
     "${VIBE_PACKAGE_DIRECTORY}")
 set_tests_properties(vibe_launcher_tests vibe_config_tests vibe_events_tests vibe_store_tests vibe_projection_tests vibe_context_tests vibe_usage_tests vibe_export_tests vibe_task_tests vibe_observer_tests vibe_hook_tests
-    vibe_protocol_tests vibe_package_validation vibe_package_conformance
+    vibe_protocol_tests vibe_package_validation vibe_package_conformance vibe_chat_native
     PROPERTIES TIMEOUT 60 LABELS "cli-addon;provider-contract")

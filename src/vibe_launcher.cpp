@@ -1,5 +1,6 @@
 #include "vibe_launcher.h"
 #include "vibe_accounts.h"
+#include "vibe_chat.h"
 
 #include <logonomic_cli_addon/launch_preparation.h>
 #include <logonomic_cli_addon/launcher_discovery.h>
@@ -20,7 +21,7 @@ std::optional<Interactive_invocation> interactive_invocation(const std::vector<s
         return std::nullopt;
     }
     const auto name = addon::lower(addon::base_name(argv.front()));
-    if (name != "vibe" && name != "vibe.exe") {
+    if (name != "vibe" && name != "vibe.exe" && name != "vibe-rs" && name != "vibe-rs.exe") {
         return std::nullopt;
     }
     Interactive_invocation result;
@@ -228,6 +229,10 @@ void prepare(addon::Invocation_context& context)
     addon::Launch_patch patch;
     patch.profile_storage = request->profile_storage;
     patch.account_context = request->account_context;
+    if (request->session_chat) {
+        patch.session_chat = addon::Session_chat_preparation{
+            false, addon::Json_value::object(), "vibe_chat_native_launch_unavailable"};
+    }
     const auto invocation = addon::literal_launcher_invocation(request->launcher,
         request->launch_environment->platform_id, request->launcher_argv);
     patch.disposition = addon::Launch_disposition{false, false, false};
@@ -269,6 +274,9 @@ void prepare(addon::Invocation_context& context)
     patch.apply_managed_configuration = true;
     patch.set = {{"VNM_VIBE_HOOK", *helper}};
     if (!request->account_context) patch.set.emplace_back("VIBE_HOME", addon::path_to_utf8(*home));
+    if (addon::version_is_at_least(program->version, 3, 2, 2)) {
+        prepare_chat(*request, patch, context);
+    }
     context.succeed(addon::encode_launch_patch(patch, 3));
 }
 

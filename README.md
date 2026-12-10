@@ -1,5 +1,10 @@
 # Mistral Vibe CLI add-on for Logonomic
 
+The [live rich-chat guide](docs/session_chat.md) describes the supported Vibe
+3.2.2 native Rust/private-stdio launch, original-session streaming and input,
+typed approvals/questions, attachments, lifecycle boundaries and validation
+limits. The ordinary wheel launcher remains available with its native behavior.
+
 Native Logonomic integration for an installed [Mistral Vibe](https://github.com/mistralai/mistral-vibe)
 CLI, built with the [Logonomic CLI add-on SDK](https://github.com/Varinomics/vnm_logonomic_cli_addon/tree/master/sdk/logonomic_cli_addon_sdk).
 

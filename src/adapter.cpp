@@ -1,5 +1,6 @@
 #include "vibe_launcher.h"
 #include "vibe_accounts.h"
+#include "vibe_chat.h"
 #include "vibe_config.h"
 #include "vibe_events.h"
 #include "vibe_export.h"
@@ -82,11 +83,13 @@ int main()
 {
     // Outlive the runtime and every invocation worker holding the handler.
     vibe::Observer observer;
+    vibe::Chat_provider chat;
     addon::Adapter_runtime_options options;
     options.adapter_name = "mistral-vibe-addon";
     options.adapter_version = LOGONOMIC_CLI_ADDON_ADAPTER_VERSION;
     options.capabilities = {
         {"presentation", 1}, {"launcher-discovery", 1}, {"launch-preparation", 3}, {"accounts", 2},
+        {"managed-assets", 1}, {"session-chat", 2},
         {"managed-configuration", 1}, {"lifecycle-events", 2}, {"helper-ingress", 2},
         {"lifecycle-correlation-lifetime", 1},
         {"model-state", 1}, {"child-state", 1},
@@ -99,11 +102,12 @@ int main()
         {"interactive-resume", 2}, {"interactive-resume", 3},
     };
     addon::Adapter_runtime runtime(std::move(options));
-    runtime.set_invoke_handler([&observer](addon::Invocation_context& context) {
+    runtime.set_invoke_handler([&observer, &chat](addon::Invocation_context& context) {
         try {
             const auto& request = context.request();
             if (context.cancel_requested()) context.fail(addon::Result_status::CANCELLED, "cancelled");
             else if (request.capability.capability_id == "accounts") vibe::handle_accounts(context);
+            else if (request.capability.capability_id == "session-chat") chat.handle(context);
             else if (request.capability.capability_id == "managed-configuration" && request.operation == "transform") transform(context);
             else if (request.capability.capability_id == "helper-ingress" && request.operation == "classify_event") classify(context, observer);
             else if (request.capability.capability_id == "lifecycle-events") observer.handle_observation(context);
