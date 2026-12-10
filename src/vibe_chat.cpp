@@ -1,6 +1,7 @@
 #include "vibe_chat.h"
 
 #include <logonomic_cli_addon/host_simulator.h>
+#include <logonomic_cli_addon/launcher_utilities.h>
 #include <logonomic_cli_addon/package_source.h>
 
 #include <algorithm>
