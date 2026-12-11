@@ -20,32 +20,7 @@ import time
 
 support = Path(sys.argv[sys.argv.index("--support-directory") + 1]).resolve(strict=True)
 sys.path.insert(0, str(support))
-from provider_chat_peer import assistant_text, parse_arguments, read_records, run_peer
-
-
-def selected_node():
-    executable = os.environ.get("LOGONOMIC_PROVIDER_CHAT_NODE_EXECUTABLE")
-    if executable is not None and not Path(executable).is_absolute():
-        raise ValueError("Explicit provider fixture Node executable must be an absolute path")
-    if executable is None:
-        executable = shutil.which("node")
-    if executable is None:
-        raise RuntimeError("Vibe native API fixture requires existing Node")
-    node = Path(executable).resolve(strict=True)
-    with node.open("rb") as stream:
-        header = stream.read(4)
-    if node.name != "node" or not os.access(node, os.X_OK) or header != b"\x7fELF":
-        raise ValueError("Vibe Linux host fixture requires an existing native Node executable")
-    return node
-
-
-def process_alive(record):
-    """Match the owned process's Linux start time as well as its PID."""
-    try:
-        fields = Path(f"/proc/{record['pid']}/stat").read_text().rsplit(")", 1)[1].split()
-        return fields[0] != "Z" and fields[19] == record["start_ticks"]
-    except (FileNotFoundError, ProcessLookupError):
-        return False
+from provider_chat_peer import assistant_text, parse_arguments, process_alive, read_records, run_peer, selected_node
 
 
 def main():
